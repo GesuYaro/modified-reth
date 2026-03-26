@@ -265,7 +265,9 @@ too_long_first_doc_paragraph = "allow"
 # Uncomment this section if you're using a debugger.
 [profile.dev]
 # https://davidlattimore.github.io/posts/2024/02/04/speeding-up-the-rust-edit-build-run-cycle.html
-debug = "line-tables-only"
+#debug = "line-tables-only"
+opt-level = 0
+debug = true
 split-debuginfo = "unpacked"
 
 # Speed up tests.
@@ -282,19 +284,25 @@ opt-level = 3
 lto = "thin"
 
 [profile.release]
+debug = true
+split-debuginfo = "off"
+debug-assertions = false
 opt-level = 3
 lto = "thin"
-debug = "none"
-strip = "symbols"
+#debug = "none"
+#strip = "symbols"
 panic = "unwind"
 codegen-units = 16
-
 # Use the `--profile profiling` flag to show symbols in release mode.
 # e.g. `cargo build --profile profiling`
 [profile.profiling]
 inherits = "release"
-debug = "full"
+#debug = "full"
+debug = 1
 strip = "none"
+
+[profile.profiling2]
+inherits = "profiling"
 
 # Include debug info in benchmarks too.
 [profile.bench]
