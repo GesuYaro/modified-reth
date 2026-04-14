@@ -25,6 +25,7 @@ use revm::{
     context::result::ExecutionResult,
     database::{states::bundle_state::BundleRetention, BundleState, State},
 };
+use reth_chain_state::hot_provider::HotDataSource;
 
 /// A type that knows how to execute a block. It is assumed to operate on a
 /// [`crate::Evm`] internally and use [`State`] as database.
@@ -361,6 +362,7 @@ pub trait BlockBuilder {
     fn finish(
         self,
         state_provider: impl StateProvider,
+        hot_data_source: Option<Arc<HotDataSource>>
     ) -> Result<BlockBuilderOutcome<Self::Primitives>, BlockExecutionError>;
 
     /// Provides mutable access to the inner [`BlockExecutor`].
@@ -477,10 +479,11 @@ where
     fn finish(
         self,
         state: impl StateProvider,
+        hot_data_source: Option<Arc<HotDataSource>>
     ) -> Result<BlockBuilderOutcome<N>, BlockExecutionError> {
         let (evm, result) = self.executor.finish()?;
         let (db, evm_env) = evm.finish();
-
+        // here db.bundle_state.state[2]
         // merge all transitions into bundle state
         db.merge_transitions(BundleRetention::Reverts);
 

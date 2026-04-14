@@ -39,6 +39,7 @@ use std::{
     sync::Arc,
 };
 use tracing::trace;
+use reth_chain_state::hot_provider::{HotDataProvider, HotDataSource};
 
 /// Type that interacts with a snapshot view of the blockchain (storage and in-memory) at time of
 /// instantiation, EXCEPT for pending, safe and finalized block which might change while holding
@@ -413,6 +414,7 @@ impl<N: ProviderNodeTypes> ConsistentProvider<N> {
         let anchor_hash = state.anchor().hash;
         let latest_historical = self.history_by_block_hash_ref(anchor_hash)?;
         let in_memory = state.chain().map(|block_state| block_state.block()).collect();
+        // here
         Ok(MemoryOverlayStateProviderRef::new(latest_historical, in_memory))
     }
 
@@ -608,6 +610,7 @@ impl<N: ProviderNodeTypes> ConsistentProvider<N> {
     pub(crate) fn into_state_provider_at_block_hash(
         self,
         block_hash: BlockHash,
+        hot_data_source: Arc<HotDataSource>
     ) -> ProviderResult<StateProviderBox> {
         let Self { storage_provider, head_block, .. } = self;
         let into_history_at_block_hash = |block_hash| -> ProviderResult<StateProviderBox> {
@@ -621,7 +624,15 @@ impl<N: ProviderNodeTypes> ConsistentProvider<N> {
         {
             let anchor_hash = block_state.anchor().hash;
             let latest_historical = into_history_at_block_hash(anchor_hash)?;
-            return Ok(Box::new(block_state.state_provider(latest_historical)));
+            return Ok(
+                Box::new(
+                    HotDataProvider::new(
+                        block_state.state_provider(latest_historical),
+                        hot_data_source,
+                        block_state.state_root(),
+                    )
+                )
+            );
         }
         into_history_at_block_hash(block_hash)
     }

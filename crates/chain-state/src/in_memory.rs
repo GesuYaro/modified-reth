@@ -714,6 +714,7 @@ impl<N: NodePrimitives> BlockState<N> {
     pub fn state_provider(&self, historical: StateProviderBox) -> MemoryOverlayStateProvider<N> {
         let in_memory = self.chain().map(|block_state| block_state.block()).collect();
 
+        // here 2
         MemoryOverlayStateProvider::new(historical, in_memory)
     }
 

@@ -154,6 +154,7 @@ members = [
     "testing/testing-utils",
     "testing/runner",
     "crates/tracing-otlp",
+    "crates/reth-grpc",
 ]
 default-members = ["bin/reth"]
 exclude = ["docs/cli"]
@@ -293,6 +294,7 @@ lto = "thin"
 #strip = "symbols"
 panic = "unwind"
 codegen-units = 16
+
 # Use the `--profile profiling` flag to show symbols in release mode.
 # e.g. `cargo build --profile profiling`
 [profile.profiling]
@@ -441,6 +443,7 @@ reth-trie-db = { path = "crates/trie/db" }
 reth-trie-parallel = { path = "crates/trie/parallel" }
 reth-trie-sparse = { path = "crates/trie/sparse", default-features = false }
 reth-zstd-compressors = { path = "crates/storage/zstd-compressors", default-features = false }
+reth-grpc = { path = "crates/reth-grpc" }
 
 # revm
 revm = { version = "34.0.0", default-features = false }

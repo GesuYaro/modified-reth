@@ -220,6 +220,7 @@ impl<Provider: DBProvider + BlockHashReader> BytecodeReader
 
 /// State provider for the latest state.
 #[derive(Debug)]
+// todo take a look
 pub struct LatestStateProvider<Provider>(Provider);
 
 impl<Provider: DBProvider> LatestStateProvider<Provider> {

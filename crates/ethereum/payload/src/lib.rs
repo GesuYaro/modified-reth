@@ -359,9 +359,9 @@ where
         // can skip building the block
         return Ok(BuildOutcome::Aborted { fees: total_fees, cached_reads })
     }
-
+    // client.database -- provider factory
     let BlockBuilderOutcome { execution_result, block, .. } =
-        builder.finish(state_provider.as_ref())?;
+        builder.finish(state_provider.as_ref(), None)?;
 
     let requests = chain_spec
         .is_prague_active_at_timestamp(attributes.timestamp)

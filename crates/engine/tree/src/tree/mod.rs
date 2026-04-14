@@ -73,6 +73,7 @@ pub use metrics::EngineApiMetrics;
 pub use payload_processor::*;
 pub use payload_validator::{BasicEngineValidator, EngineValidator};
 pub use persistence_state::PersistenceState;
+use reth_chain_state::hot_provider::HotDataProvider;
 pub use reth_engine_primitives::TreeConfig;
 
 pub mod state;
@@ -123,9 +124,11 @@ where
 {
     /// Creates a new state provider from this builder.
     pub fn build(&self) -> ProviderResult<StateProviderBox> {
+        // here
         let mut provider = self.provider_factory.state_by_block_hash(self.historical)?;
         if let Some(overlay) = self.overlay.clone() {
-            provider = Box::new(MemoryOverlayStateProvider::new(provider, overlay))
+            let overlay_provider = MemoryOverlayStateProvider::new(provider, overlay);
+            provider = Box::new(overlay_provider);
         }
         Ok(provider)
     }

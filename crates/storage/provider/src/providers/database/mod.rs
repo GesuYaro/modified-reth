@@ -49,7 +49,7 @@ pub use provider::{
 
 use super::ProviderNodeTypes;
 use reth_trie::KeccakKeyHasher;
-
+use alloy_primitives::{address, b256, U256};
 mod builder;
 pub use builder::{ProviderFactoryBuilder, ReadOnlyConfig};
 
@@ -57,6 +57,11 @@ mod metrics;
 
 mod chain;
 pub use chain::*;
+use reth_chain_state::hot_provider::HotDataSource;
+use reth_primitives_traits::dashmap::DashMap;
+use dashmap::DashMap as DashMapTrait;
+
+type HotCache = DashMapTrait<(Address, B256), (U256, B256)>;
 
 /// A common provider that fetches data from a database or static file.
 ///
@@ -80,6 +85,8 @@ pub struct ProviderFactory<N: NodeTypesWithDB> {
     changeset_cache: ChangesetCache,
     /// Task runtime for spawning parallel I/O work.
     runtime: reth_tasks::Runtime,
+    
+    pub hot_data_source: Arc<HotDataSource>,
 }
 
 impl<N: NodeTypesForProvider> ProviderFactory<NodeTypesWithDBAdapter<N, DatabaseEnv>> {
@@ -133,7 +140,29 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
             rocksdb_provider,
             changeset_cache: ChangesetCache::new(),
             runtime,
+            hot_data_source: Arc::new(HotDataSource::new(Self::create_prewarmed_cache()))
         })
+    }
+
+    pub fn create_prewarmed_cache() -> HotCache {
+        let cache = DashMap::new();
+        let pool_addr = address!("23A1e4D8C63f0D854756546b0A399e6416BA947B");
+        let current_block_hash = b256!("000000000000000000000000000000000000000000000000000000000000dead");
+
+        cache.insert(
+            (pool_addr, B256::ZERO),
+            (U256::ONE, current_block_hash)
+        );
+
+        for i in 0..1000 {
+            let storage_key = B256::from(U256::from(i + 1));
+            let value = U256::from(i * 2);
+            cache.insert(
+                (pool_addr, storage_key),
+                (value, current_block_hash)
+            );
+        }
+        cache
     }
 
     /// Create new database provider factory and perform consistency checks.
@@ -236,7 +265,7 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
     /// data.
     #[track_caller]
     pub fn provider(&self) -> ProviderResult<DatabaseProviderRO<N::DB, N>> {
-        Ok(DatabaseProvider::new(
+        Ok(DatabaseProvider::new( // todo maybe here add hot
             self.db.tx()?,
             self.chain_spec.clone(),
             self.static_file_provider.clone(),
@@ -744,6 +773,7 @@ where
             rocksdb_provider,
             changeset_cache,
             runtime,
+            hot_data_source
         } = self;
         f.debug_struct("ProviderFactory")
             .field("db", &db)
@@ -771,6 +801,7 @@ impl<N: NodeTypesWithDB> Clone for ProviderFactory<N> {
             rocksdb_provider: self.rocksdb_provider.clone(),
             changeset_cache: self.changeset_cache.clone(),
             runtime: self.runtime.clone(),
+            hot_data_source: self.hot_data_source.clone(),
         }
     }
 }

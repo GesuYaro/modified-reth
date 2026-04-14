@@ -873,6 +873,8 @@ impl<TX: DbTx + 'static, N: NodeTypes> TryIntoHistoricalStateProvider for Databa
         }
 
         // If requesting state at the best block, use the latest state provider
+        
+        // todo take a look
         if block_number == best_block {
             return Ok(Box::new(LatestStateProvider::new(self)));
         }

@@ -28,6 +28,7 @@ alloy-primitives = { workspace = true, features = ["std"] }
 alloy-consensus.workspace = true
 revm-database.workspace = true
 revm-state = { workspace = true, optional = true }
+revm-primitives = "22.1.0"
 
 # async
 tokio = { workspace = true, default-features = false, features = ["sync", "macros"] }
@@ -48,6 +49,7 @@ serde = { workspace = true, optional = true }
 alloy-signer = { workspace = true, optional = true }
 alloy-signer-local = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
+dashmap = "6.1.0"
 
 [dev-dependencies]
 reth-primitives-traits = { workspace = true, features = ["test-utils"] }

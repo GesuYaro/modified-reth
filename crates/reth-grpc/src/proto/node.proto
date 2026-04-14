@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package rethgrpc;
+
+service NodeService {
+  rpc BlockNumber (Empty) returns (BlockNumberResponse);
+}
+
+message Empty {}
+
+message BlockNumberResponse {
+  uint64 number = 1;
+}
