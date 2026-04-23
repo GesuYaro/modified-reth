@@ -483,7 +483,6 @@ where
     ) -> Result<BlockBuilderOutcome<N>, BlockExecutionError> {
         let (evm, result) = self.executor.finish()?;
         let (db, evm_env) = evm.finish();
-        // here db.bundle_state.state[2]
         // merge all transitions into bundle state
         db.merge_transitions(BundleRetention::Reverts);
 
@@ -492,6 +491,10 @@ where
         let (state_root, trie_updates) = state
             .state_root_with_updates(hashed_state.clone())
             .map_err(BlockExecutionError::other)?;
+
+        if let Some(hot_data_source) = hot_data_source {
+            hot_data_source.update_from_bundle(&db.bundle_state, state_root);
+        }
 
         let (transactions, senders) =
             self.transactions.into_iter().map(|tx| tx.into_parts()).unzip();
