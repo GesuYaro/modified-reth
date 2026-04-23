@@ -6,6 +6,7 @@ use alloy_eips::{eip7840::BlobParams, merge::EPOCH_SLOTS};
 use alloy_network::Ethereum;
 use alloy_rpc_types_engine::ExecutionData;
 use reth_chainspec::{ChainSpec, EthChainSpec, EthereumHardforks, Hardforks};
+use reth_ethereum_payload_builder::HotDataSourceProvider;
 use reth_engine_local::LocalPayloadAttributesBuilder;
 use reth_engine_primitives::EngineTypes;
 use reth_ethereum_consensus::EthBeaconConsensus;
@@ -81,6 +82,7 @@ impl EthereumNode {
                 Primitives = EthPrimitives,
             >,
         >,
+        Node::Provider: HotDataSourceProvider,
         <Node::Types as NodeTypes>::Payload: PayloadTypes<
             BuiltPayload = EthBuiltPayload,
             PayloadAttributes = EthPayloadAttributes,
@@ -379,6 +381,7 @@ where
 impl<N> Node<N> for EthereumNode
 where
     N: FullNodeTypes<Types = Self>,
+    N::Provider: HotDataSourceProvider,
 {
     type ComponentsBuilder = ComponentsBuilder<
         N,
@@ -401,7 +404,11 @@ where
     }
 }
 
-impl<N: FullNodeComponents<Types = Self>> DebugNode<N> for EthereumNode {
+impl<N> DebugNode<N> for EthereumNode
+where
+    N: FullNodeComponents<Types = Self>,
+    N::Provider: HotDataSourceProvider,
+{
     type RpcBlock = alloy_rpc_types_eth::Block;
 
     fn rpc_to_primitive_block(rpc_block: Self::RpcBlock) -> reth_ethereum_primitives::Block {
