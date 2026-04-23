@@ -7,6 +7,7 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 description = "Reth state related types and functionality."
+build = "build.rs"
 
 [lints]
 workspace = true

@@ -9,9 +9,31 @@ use reth_storage_api::{
 };
 use reth_trie::{updates::TrieUpdates, AccountProof, HashedPostState, HashedStorage, MultiProof, MultiProofTargets, StorageMultiProof, StorageProof, TrieInput};
 use revm_database::BundleState;
+#[cfg(hot_cache_logging)]
+use tracing::debug;
 
 use dashmap::DashMap;
 // use alloy_primitives::{Address, StorageKey, StorageValue, BlockHash};
+
+#[cfg(hot_cache_logging)]
+macro_rules! hot_cache_log {
+    ($($arg:tt)*) => {
+        debug!($($arg)*);
+    };
+}
+
+#[cfg(not(hot_cache_logging))]
+macro_rules! hot_cache_log {
+    ($($arg:tt)*) => {};
+}
+
+#[cfg(hot_cache_logging)]
+fn hot_cache_count_slot(counter: &mut usize) {
+    *counter += 1;
+}
+
+#[cfg(not(hot_cache_logging))]
+fn hot_cache_count_slot(_: &mut usize) {}
 
 pub struct HotDataSource {
     pub storage: DashMap<(Address, StorageKey), (StorageValue, BlockHash)>,
@@ -23,16 +45,35 @@ impl HotDataSource {
         Self { storage }
     }
     pub fn update_from_bundle(&self, bundle: &BundleState, block_hash: BlockHash) {
+        let mut updated_slots = 0usize;
+
         for (address, account) in &bundle.state {
             for (slot, storage_slot) in &account.storage {
                 if storage_slot.is_changed() {
+                    hot_cache_count_slot(&mut updated_slots);
                     self.storage.insert(
                         (*address, StorageKey::from(*slot)),
                         (storage_slot.present_value, block_hash)
                     );
+
+                    hot_cache_log!(
+                        target: "chain_state::hot_provider",
+                        %address,
+                        slot = ?StorageKey::from(*slot),
+                        value = ?storage_slot.present_value,
+                        %block_hash,
+                        "updated hot storage slot from bundle"
+                    );
                 }
             }
         }
+
+        hot_cache_log!(
+            target: "chain_state::hot_provider",
+            %block_hash,
+            updated_slots,
+            "finished hot storage bundle update"
+        );
     }
 }
 
@@ -157,13 +198,46 @@ impl<S: StateProvider> StateProvider for HotDataProvider<S> {
         if let Some(entry) = self.hot_data.storage.get(&(address, storage_key)) {
             let (value, cached_version) = *entry;
             if cached_version == self.state_root {
+                hot_cache_log!(
+                    target: "chain_state::hot_provider",
+                    %address,
+                    storage_key = ?storage_key,
+                    value = ?value,
+                    state_root = ?self.state_root,
+                    "hot storage cache hit"
+                );
                 return Ok(Some(value));
             }
+
+            hot_cache_log!(
+                target: "chain_state::hot_provider",
+                %address,
+                storage_key = ?storage_key,
+                cached_version = ?cached_version,
+                state_root = ?self.state_root,
+                "hot storage cache stale entry"
+            );
         }
 
         let storage_value = self.inner.storage(address, storage_key)?;
         if let Some(value) = storage_value {
             self.hot_data.storage.insert((address, storage_key), (value, self.state_root));
+            hot_cache_log!(
+                target: "chain_state::hot_provider",
+                %address,
+                storage_key = ?storage_key,
+                value = ?value,
+                state_root = ?self.state_root,
+                "hot storage cache miss; inserted fresh value"
+            );
+        } else {
+            hot_cache_log!(
+                target: "chain_state::hot_provider",
+                %address,
+                storage_key = ?storage_key,
+                state_root = ?self.state_root,
+                "hot storage cache miss; no value in backing provider"
+            );
         }
 
         Ok(storage_value)

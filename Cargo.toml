@@ -306,6 +306,9 @@ strip = "none"
 [profile.profiling2]
 inherits = "profiling"
 
+[profile.profiling-logging]
+inherits = "profiling"
+
 # Include debug info in benchmarks too.
 [profile.bench]
 inherits = "profiling"
