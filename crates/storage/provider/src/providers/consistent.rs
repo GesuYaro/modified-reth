@@ -613,28 +613,33 @@ impl<N: ProviderNodeTypes> ConsistentProvider<N> {
         hot_data_source: Arc<HotDataSource>
     ) -> ProviderResult<StateProviderBox> {
         let Self { storage_provider, head_block, .. } = self;
-        let into_history_at_block_hash = |block_hash| -> ProviderResult<StateProviderBox> {
-            let block_number = storage_provider
-                .block_number(block_hash)?
-                .ok_or(ProviderError::BlockHashNotFound(block_hash))?;
-            storage_provider.try_into_history_at_block(block_number)
-        };
         if let Some(Some(block_state)) =
             head_block.as_ref().map(|b| b.block_on_chain(block_hash.into()))
         {
             let anchor_hash = block_state.anchor().hash;
-            let latest_historical = into_history_at_block_hash(anchor_hash)?;
+            let block_number = storage_provider
+                .block_number(anchor_hash)?
+                .ok_or(ProviderError::BlockHashNotFound(anchor_hash))?;
+            let latest_historical = storage_provider.try_into_history_at_block(block_number)?;
             return Ok(
                 Box::new(
                     HotDataProvider::new(
                         block_state.state_provider(latest_historical),
-                        hot_data_source,
+                        hot_data_source.clone(),
                         block_state.state_root(),
                     )
                 )
             );
         }
-        into_history_at_block_hash(block_hash)
+        let state_root = storage_provider
+            .header(block_hash)?
+            .ok_or(ProviderError::BlockHashNotFound(block_hash))?
+            .state_root();
+        let block_number = storage_provider
+            .block_number(block_hash)?
+            .ok_or(ProviderError::BlockHashNotFound(block_hash))?;
+        let historical = storage_provider.try_into_history_at_block(block_number)?;
+        Ok(Box::new(HotDataProvider::new(historical, hot_data_source, state_root)))
     }
 }
 

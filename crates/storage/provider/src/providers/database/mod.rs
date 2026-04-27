@@ -140,7 +140,7 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
             rocksdb_provider,
             changeset_cache: ChangesetCache::new(),
             runtime,
-            hot_data_source: Arc::new(HotDataSource::new(Self::create_prewarmed_cache()))
+            hot_data_source: Arc::new(HotDataSource::new(DashMap::new()))
         })
     }
 
