@@ -36,8 +36,10 @@ use reth_trie::HashedPostState;
 use reth_trie_db::ChangesetCache;
 use revm_database::BundleState;
 use std::{
+    collections::HashSet,
+    fs, io,
     ops::{RangeBounds, RangeInclusive},
-    path::Path,
+    path::{Path, PathBuf},
     sync::Arc,
 };
 use tracing::{instrument, trace};
@@ -48,8 +50,8 @@ pub use provider::{
 };
 
 use super::ProviderNodeTypes;
-use reth_trie::KeccakKeyHasher;
 use alloy_primitives::{address, b256, U256};
+use reth_trie::KeccakKeyHasher;
 mod builder;
 pub use builder::{ProviderFactoryBuilder, ReadOnlyConfig};
 
@@ -57,11 +59,73 @@ mod metrics;
 
 mod chain;
 pub use chain::*;
+use dashmap::DashMap as DashMapTrait;
 use reth_chain_state::hot_provider::HotDataSource;
 use reth_primitives_traits::dashmap::DashMap;
-use dashmap::DashMap as DashMapTrait;
 
 type HotCache = DashMapTrait<(Address, B256), (U256, B256)>;
+
+// addresses = [
+//     "0x123..."
+// ]
+
+const HOT_ACCOUNTS_CONFIG_ENV: &str = "RETH_HOT_ACCOUNTS_FILE";
+const DEFAULT_HOT_ACCOUNTS_CONFIG: &str = "hot_accounts.toml";
+
+fn load_hot_accounts_config() -> ProviderResult<HashSet<Address>> {
+    let path = std::env::var_os(HOT_ACCOUNTS_CONFIG_ENV)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_HOT_ACCOUNTS_CONFIG));
+
+    if !path.exists() {
+        return Ok(HashSet::new());
+    }
+
+    let contents = fs::read_to_string(&path).map_err(ProviderError::other)?;
+    parse_hot_accounts_config(&contents).map_err(|err| {
+        ProviderError::other(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("failed to parse hot accounts config at {}: {err}", path.display()),
+        ))
+    })
+}
+
+fn parse_hot_accounts_config(contents: &str) -> Result<HashSet<Address>, String> {
+    let mut accounts = HashSet::new();
+
+    for (line_idx, line) in contents.lines().enumerate() {
+        let without_hash_comment =
+            line.split_once('#').map_or(line, |(before_comment, _)| before_comment);
+        let line = without_hash_comment
+            .split_once("//")
+            .map_or(without_hash_comment, |(before_comment, _)| before_comment)
+            .trim();
+
+        for token in line
+            .split(|c: char| c.is_whitespace() || matches!(c, '[' | ']' | ',' | '=' | '"' | '\''))
+        {
+            if token.is_empty() {
+                continue;
+            }
+
+            let address = token.trim_matches(|c: char| matches!(c, ',' | ';'));
+            if address.is_empty() {
+                continue;
+            }
+
+            if !address.starts_with("0x") {
+                continue;
+            }
+
+            let address = address.parse::<Address>().map_err(|err| {
+                format!("line {} contains invalid address `{address}`: {err}", line_idx + 1)
+            })?;
+            accounts.insert(address);
+        }
+    }
+
+    Ok(accounts)
+}
 
 /// A common provider that fetches data from a database or static file.
 ///
@@ -85,7 +149,8 @@ pub struct ProviderFactory<N: NodeTypesWithDB> {
     changeset_cache: ChangesetCache,
     /// Task runtime for spawning parallel I/O work.
     runtime: reth_tasks::Runtime,
-    
+
+    /// Shared storage cache for configured hot accounts.
     pub hot_data_source: Arc<HotDataSource>,
 }
 
@@ -130,6 +195,8 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
         .storage_settings()?
         .unwrap_or(legacy_settings);
 
+        let hot_accounts = load_hot_accounts_config()?;
+
         Ok(Self {
             db,
             chain_spec,
@@ -140,7 +207,10 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
             rocksdb_provider,
             changeset_cache: ChangesetCache::new(),
             runtime,
-            hot_data_source: Arc::new(HotDataSource::new(DashMap::new()))
+            hot_data_source: Arc::new(HotDataSource::with_hot_accounts(
+                DashMap::new(),
+                hot_accounts,
+            )),
         })
     }
 
@@ -773,7 +843,7 @@ where
             rocksdb_provider,
             changeset_cache,
             runtime,
-            hot_data_source
+            hot_data_source: _,
         } = self;
         f.debug_struct("ProviderFactory")
             .field("db", &db)

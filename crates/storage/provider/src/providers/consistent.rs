@@ -16,6 +16,7 @@ use alloy_primitives::{
     map::{hash_map, HashMap},
     Address, BlockHash, BlockNumber, TxHash, TxNumber, B256,
 };
+use reth_chain_state::hot_provider::{HotDataProvider, HotDataSource};
 use reth_chain_state::{BlockState, CanonicalInMemoryState, MemoryOverlayStateProviderRef};
 use reth_chainspec::ChainInfo;
 use reth_db_api::models::{AccountBeforeTx, BlockNumberAddress, StoredBlockBodyIndices};
@@ -39,7 +40,6 @@ use std::{
     sync::Arc,
 };
 use tracing::trace;
-use reth_chain_state::hot_provider::{HotDataProvider, HotDataSource};
 
 /// Type that interacts with a snapshot view of the blockchain (storage and in-memory) at time of
 /// instantiation, EXCEPT for pending, safe and finalized block which might change while holding

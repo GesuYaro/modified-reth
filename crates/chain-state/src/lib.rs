@@ -33,10 +33,10 @@ pub use notifications::{
 mod memory_overlay;
 pub use memory_overlay::{MemoryOverlayStateProvider, MemoryOverlayStateProviderRef};
 
+pub mod hot_provider;
 #[cfg(any(test, feature = "test-utils"))]
 /// Common test helpers
 pub mod test_utils;
-pub mod hot_provider;
 
 // todo: remove when generic data prim integration complete
 pub use reth_ethereum_primitives::EthPrimitives;
