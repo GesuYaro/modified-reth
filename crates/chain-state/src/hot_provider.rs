@@ -20,13 +20,32 @@ use dashmap::DashMap;
 #[derive(Debug)]
 pub struct HotDataSource {
     pub storage: DashMap<(Address, StorageKey), (Option<StorageValue>, BlockHash)>,
-    hot_accounts: HashSet<Address>,
+    policy: HotCachePolicy,
+}
+
+/// Account selection policy for hot storage caching.
+#[derive(Debug)]
+pub enum HotCachePolicy {
+    /// Cache no accounts.
+    None,
+    /// Cache every account.
+    All,
+    /// Cache only the configured accounts.
+    Accounts(HashSet<Address>),
 }
 
 impl HotDataSource {
     /// Creates a hot data source without any configured hot accounts.
     pub fn new(storage: DashMap<(Address, StorageKey), (Option<StorageValue>, BlockHash)>) -> Self {
-        Self::with_hot_accounts(storage, HashSet::new())
+        Self::with_policy(storage, HotCachePolicy::None)
+    }
+
+    /// Creates a hot data source with the given cache policy.
+    pub fn with_policy(
+        storage: DashMap<(Address, StorageKey), (Option<StorageValue>, BlockHash)>,
+        policy: HotCachePolicy,
+    ) -> Self {
+        Self { storage, policy }
     }
 
     /// Creates a hot data source with configured hot accounts addresses.
@@ -34,19 +53,23 @@ impl HotDataSource {
         storage: DashMap<(Address, StorageKey), (Option<StorageValue>, BlockHash)>,
         hot_accounts: HashSet<Address>,
     ) -> Self {
-        Self { storage, hot_accounts }
+        Self::with_policy(storage, HotCachePolicy::Accounts(hot_accounts))
     }
 
-    /// Returns true if account is configured.
+    /// Returns true if the given account should be cached.
     #[inline]
-    pub fn is_hot_account(&self, address: &Address) -> bool {
-        self.hot_accounts.contains(address)
+    pub fn should_cache_account(&self, address: &Address) -> bool {
+        match &self.policy {
+            HotCachePolicy::None => false,
+            HotCachePolicy::All => true,
+            HotCachePolicy::Accounts(accounts) => accounts.contains(address),
+        }
     }
 
     /// Updates cached changed slots for configured hot accounts from a bundle state.
     pub fn update_from_bundle(&self, bundle: &BundleState, block_hash: BlockHash) {
         for (address, account) in &bundle.state {
-            if !self.is_hot_account(address) {
+            if !self.should_cache_account(address) {
                 continue;
             }
 
@@ -231,7 +254,7 @@ impl<S: StateProvider> StateProvider for HotDataProvider<S> {
         address: Address,
         storage_key: StorageKey,
     ) -> ProviderResult<Option<StorageValue>> {
-        if !self.hot_data.is_hot_account(&address) {
+        if !self.hot_data.should_cache_account(&address) {
             return self.inner.storage(address, storage_key);
         }
 

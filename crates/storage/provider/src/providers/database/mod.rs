@@ -60,25 +60,21 @@ mod metrics;
 mod chain;
 pub use chain::*;
 use dashmap::DashMap as DashMapTrait;
-use reth_chain_state::hot_provider::HotDataSource;
+use reth_chain_state::hot_provider::{HotCachePolicy, HotDataSource};
 use reth_primitives_traits::dashmap::DashMap;
 
 type HotCache = DashMapTrait<(Address, B256), (U256, B256)>;
 
-// addresses = [
-//     "0x123..."
-// ]
-
 const HOT_ACCOUNTS_CONFIG_ENV: &str = "RETH_HOT_ACCOUNTS_FILE";
 const DEFAULT_HOT_ACCOUNTS_CONFIG: &str = "hot_accounts.toml";
 
-fn load_hot_accounts_config() -> ProviderResult<HashSet<Address>> {
+fn load_hot_accounts_config() -> ProviderResult<HotCachePolicy> {
     let path = std::env::var_os(HOT_ACCOUNTS_CONFIG_ENV)
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(DEFAULT_HOT_ACCOUNTS_CONFIG));
 
     if !path.exists() {
-        return Ok(HashSet::new());
+        return Ok(HotCachePolicy::None);
     }
 
     let contents = fs::read_to_string(&path).map_err(ProviderError::other)?;
@@ -90,7 +86,8 @@ fn load_hot_accounts_config() -> ProviderResult<HashSet<Address>> {
     })
 }
 
-fn parse_hot_accounts_config(contents: &str) -> Result<HashSet<Address>, String> {
+fn parse_hot_accounts_config(contents: &str) -> Result<HotCachePolicy, String> {
+    let mode = parse_hot_cache_mode(contents)?;
     let mut accounts = HashSet::new();
 
     for (line_idx, line) in contents.lines().enumerate() {
@@ -124,7 +121,48 @@ fn parse_hot_accounts_config(contents: &str) -> Result<HashSet<Address>, String>
         }
     }
 
-    Ok(accounts)
+    match mode {
+        HotCacheMode::None => Ok(HotCachePolicy::None),
+        HotCacheMode::All => Ok(HotCachePolicy::All),
+        HotCacheMode::Accounts => Ok(HotCachePolicy::Accounts(accounts)),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum HotCacheMode {
+    None,
+    All,
+    Accounts,
+}
+
+fn parse_hot_cache_mode(contents: &str) -> Result<HotCacheMode, String> {
+    let Some(mode) = find_config_value(contents, "mode") else {
+        return Ok(HotCacheMode::Accounts)
+    };
+
+    match mode.as_str() {
+        "none" => Ok(HotCacheMode::None),
+        "all" => Ok(HotCacheMode::All),
+        "accounts" => Ok(HotCacheMode::Accounts),
+        mode => Err(format!(
+            "unsupported hot account cache mode `{mode}`; expected `none`, `all`, or `accounts`"
+        )),
+    }
+}
+
+fn find_config_value(contents: &str, key: &str) -> Option<String> {
+    contents.lines().find_map(|line| {
+        let without_hash_comment =
+            line.split_once('#').map_or(line, |(before_comment, _)| before_comment);
+        let line = without_hash_comment
+            .split_once("//")
+            .map_or(without_hash_comment, |(before_comment, _)| before_comment)
+            .trim();
+        let (found_key, value) = line.split_once('=')?;
+
+        (found_key.trim() == key)
+            .then(|| value.trim().trim_matches(|c: char| matches!(c, '"' | '\'')).to_lowercase())
+    })
 }
 
 /// A common provider that fetches data from a database or static file.
@@ -195,7 +233,7 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
         .storage_settings()?
         .unwrap_or(legacy_settings);
 
-        let hot_accounts = load_hot_accounts_config()?;
+        let hot_cache_policy = load_hot_accounts_config()?;
 
         Ok(Self {
             db,
@@ -207,10 +245,7 @@ impl<N: ProviderNodeTypes> ProviderFactory<N> {
             rocksdb_provider,
             changeset_cache: ChangesetCache::new(),
             runtime,
-            hot_data_source: Arc::new(HotDataSource::with_hot_accounts(
-                DashMap::new(),
-                hot_accounts,
-            )),
+            hot_data_source: Arc::new(HotDataSource::with_policy(DashMap::new(), hot_cache_policy)),
         })
     }
 

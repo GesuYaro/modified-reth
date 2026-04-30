@@ -1,0 +1,9 @@
+mode = "all"
+
+# example
+# mode = "none"
+# mode = "all"
+# mode = "accounts"
+# addresses = [
+#     "0x123..."
+# ]
