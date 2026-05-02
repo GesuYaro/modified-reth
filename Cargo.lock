@@ -7667,6 +7667,7 @@ dependencies = [
  "reth-ethereum-cli",
  "reth-ethereum-payload-builder",
  "reth-ethereum-primitives",
+ "reth-grpc",
  "reth-network",
  "reth-network-api",
  "reth-node-api",

@@ -12,6 +12,10 @@ use reth::cli::Cli;
 use reth_ethereum_cli::chainspec::EthereumChainSpecParser;
 use reth_node_ethereum::EthereumNode;
 use tracing::info;
+use reth_grpc::start_grpc;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use tokio;
 
 fn main() {
     reth_cli_util::sigsegv_handler::install();
@@ -23,7 +27,20 @@ fn main() {
 
     if let Err(err) = Cli::<EthereumChainSpecParser>::parse().run(async move |builder, _| {
         info!(target: "reth::cli", "Launching node");
-        let handle = builder.node(EthereumNode::default()).launch_with_debug_capabilities().await?;
+        let handle = builder
+            .node(EthereumNode::default())
+            .extend_rpc_modules(move |context| {
+                let provider = Arc::new(context.provider().clone());
+                let addr: SocketAddr = "127.0.0.1:50051".parse().unwrap();
+                tokio::spawn(async move {
+                    if let Err(err) = start_grpc(provider, addr).await {
+                        eprintln!("gRPC server error: {err}");
+                    }
+                });
+                Ok(())
+            })
+            .launch_with_debug_capabilities()
+            .await?;
 
         handle.wait_for_node_exit().await
     }) {
