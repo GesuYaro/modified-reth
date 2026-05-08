@@ -10,12 +10,12 @@ static MALLOC_CONF: &[u8] = b"prof:true,prof_active:true,lg_prof_sample:19\0";
 use clap::Parser;
 use reth::cli::Cli;
 use reth_ethereum_cli::chainspec::EthereumChainSpecParser;
+use reth_grpc::{start_grpc_with_eth_call, RpcEthCallHandler};
 use reth_node_ethereum::EthereumNode;
-use tracing::info;
-use reth_grpc::start_grpc;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio;
+use tracing::info;
 
 fn main() {
     reth_cli_util::sigsegv_handler::install();
@@ -31,9 +31,13 @@ fn main() {
             .node(EthereumNode::default())
             .extend_rpc_modules(move |context| {
                 let provider = Arc::new(context.provider().clone());
+                let eth_call_handler =
+                    Arc::new(RpcEthCallHandler::new(context.registry.eth_api().clone()));
                 let addr: SocketAddr = "127.0.0.1:50051".parse().unwrap();
                 tokio::spawn(async move {
-                    if let Err(err) = start_grpc(provider, addr).await {
+                    if let Err(err) =
+                        start_grpc_with_eth_call(provider, eth_call_handler, addr).await
+                    {
                         eprintln!("gRPC server error: {err}");
                     }
                 });

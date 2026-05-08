@@ -4,10 +4,99 @@ package rethgrpc;
 
 service NodeService {
   rpc BlockNumber (Empty) returns (BlockNumberResponse);
+  rpc EthCall (EthCallRequest) returns (EthCallResponse);
 }
 
 message Empty {}
 
 message BlockNumberResponse {
   uint64 number = 1;
+}
+
+message EthCallRequest {
+  TransactionCall transaction = 1;
+  BlockId block_id = 2;
+  repeated AccountOverride state_overrides = 3;
+  BlockOverrides block_overrides = 4;
+}
+
+message EthCallResponse {
+  bytes output = 1;
+  string output_hex = 2;
+}
+
+message TransactionCall {
+  optional bytes from = 1;
+  optional bytes to = 2;
+  optional string gas_price = 3;
+  optional string max_fee_per_gas = 4;
+  optional string max_priority_fee_per_gas = 5;
+  optional string max_fee_per_blob_gas = 6;
+  optional uint64 gas = 7;
+  optional string value = 8;
+  optional bytes input = 9;
+  optional uint64 nonce = 10;
+  optional uint64 chain_id = 11;
+  repeated AccessListItem access_list = 12;
+  optional uint32 transaction_type = 13;
+  repeated bytes blob_versioned_hashes = 14;
+}
+
+message AccessListItem {
+  bytes address = 1;
+  repeated bytes storage_keys = 2;
+}
+
+message BlockId {
+  oneof kind {
+    uint64 number = 1;
+    BlockTag tag = 2;
+    BlockHash hash = 3;
+  }
+}
+
+enum BlockTag {
+  BLOCK_TAG_UNSPECIFIED = 0;
+  BLOCK_TAG_LATEST = 1;
+  BLOCK_TAG_FINALIZED = 2;
+  BLOCK_TAG_SAFE = 3;
+  BLOCK_TAG_EARLIEST = 4;
+  BLOCK_TAG_PENDING = 5;
+}
+
+message BlockHash {
+  bytes hash = 1;
+  optional bool require_canonical = 2;
+}
+
+message AccountOverride {
+  bytes address = 1;
+  optional string balance = 2;
+  optional uint64 nonce = 3;
+  optional bytes code = 4;
+  repeated StorageOverride state = 5;
+  repeated StorageOverride state_diff = 6;
+  optional bytes move_precompile_to = 7;
+}
+
+message StorageOverride {
+  bytes key = 1;
+  bytes value = 2;
+}
+
+message BlockOverrides {
+  optional string number = 1;
+  optional string difficulty = 2;
+  optional uint64 time = 3;
+  optional uint64 gas_limit = 4;
+  optional bytes coinbase = 5;
+  optional bytes random = 6;
+  optional string base_fee = 7;
+  optional string blob_base_fee = 8;
+  repeated BlockHashOverride block_hashes = 9;
+}
+
+message BlockHashOverride {
+  uint64 number = 1;
+  bytes hash = 2;
 }

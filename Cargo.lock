@@ -9038,9 +9038,13 @@ dependencies = [
 name = "reth-grpc"
 version = "1.11.0"
 dependencies = [
+ "alloy-eips",
+ "alloy-primitives",
+ "alloy-rpc-types-eth",
  "prost",
  "prost-types",
  "reth-provider",
+ "reth-rpc-eth-api",
  "tokio",
  "tonic",
  "tonic-prost",

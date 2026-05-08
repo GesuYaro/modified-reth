@@ -83,6 +83,7 @@ members = [
     "crates/prune/prune",
     "crates/prune/types",
     "crates/revm/",
+    "crates/reth-grpc/",
     "crates/rpc/ipc/",
     "crates/rpc/rpc-api/",
     "crates/rpc/rpc-builder/",

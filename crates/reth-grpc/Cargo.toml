@@ -1,0 +1,34 @@
+[package]
+name = "reth-grpc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+exclude.workspace = true
+
+
+[dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tonic = "0.14.5"
+prost = "0.14"
+tonic-prost = "0.14.5"
+prost-types = "0.14.3"
+
+reth-provider = { path = "../storage/provider" }
+reth-rpc-eth-api.workspace = true
+
+tracing = "0.1"
+tonic-reflection = "0.14.5"
+alloy-primitives.workspace = true
+alloy-eips.workspace = true
+alloy-rpc-types-eth = { workspace = true, features = ["serde"] }
+
+[build-dependencies]
+#tonic-build = "0.14.5"
+#tonic-build = "0.11"
+tonic-prost-build = "0.14.5"
+
+[lints]
+workspace = true

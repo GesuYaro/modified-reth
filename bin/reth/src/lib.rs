@@ -53,6 +53,9 @@
 
 // Used in feature flags only (`asm-keccak`, `keccak-cache-global`)
 use alloy_primitives as _;
+// Used by the binary target.
+use reth_grpc as _;
+use tokio as _;
 
 pub mod cli;
 
