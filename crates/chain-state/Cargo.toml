@@ -50,7 +50,7 @@ serde = { workspace = true, optional = true }
 alloy-signer = { workspace = true, optional = true }
 alloy-signer-local = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
-dashmap = "6.1.0"
+dashmap = "6.2.1"
 
 [dev-dependencies]
 reth-primitives-traits = { workspace = true, features = ["test-utils"] }
