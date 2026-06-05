@@ -58,7 +58,7 @@ reth-node-builder.workspace = true
 reth-node-metrics.workspace = true
 reth-consensus.workspace = true
 reth-grpc.workspace = true
-tokio = "1.49.0"
+tokio = "1.50.0"
 
 # alloy
 alloy-primitives.workspace = true
